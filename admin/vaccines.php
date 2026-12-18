@@ -22,7 +22,7 @@ $summaryStmt = $db->query("
         v.name,
         v.description,
         v.recommended_age_days,
-        SUM(CASE WHEN hv.is_available = 1 AND hv.stock_quantity > 0 THEN 1 ELSE 0 END) AS available_hospitals,
+        SUM(CASE WHEN hv.availability_status = 'AVAILABLE' AND hv.stock_quantity > 0 THEN 1 ELSE 0 END) AS available_hospitals,
         COALESCE(SUM(hv.stock_quantity), 0) AS total_stock
     FROM vaccines v
     LEFT JOIN hospital_vaccines hv ON hv.vaccine_id = v.id
@@ -38,7 +38,7 @@ $sql = "
         hp.hospital_name,
         hp.city,
         COALESCE(hv.stock_quantity, 0) AS stock_quantity,
-        COALESCE(hv.is_available, 0) AS is_available,
+        COALESCE(hv.availability_status, 'UNAVAILABLE') AS availability_status,
         hv.updated_at
     FROM vaccines v
     CROSS JOIN hospital_profiles hp
@@ -55,9 +55,9 @@ if ($search !== '') {
 }
 
 if ($statusFilter === 'available') {
-    $sql .= " AND (hv.is_available = 1 AND hv.stock_quantity > 0)";
+    $sql .= " AND (hv.availability_status = 'AVAILABLE' AND hv.stock_quantity > 0)";
 } elseif ($statusFilter === 'unavailable') {
-    $sql .= " AND (hv.is_available IS NULL OR hv.is_available = 0 OR hv.stock_quantity <= 0)";
+    $sql .= " AND (hv.availability_status IS NULL OR hv.availability_status = 'UNAVAILABLE' OR hv.stock_quantity <= 0)";
 }
 
 $sql .= " ORDER BY v.recommended_age_days ASC, hp.hospital_name ASC";
@@ -167,7 +167,7 @@ $details = $dStmt->fetchAll();
                         <?php if (empty($details)): ?>
                             <tr><td colspan="6" class="text-center text-muted py-4">No matching records found.</td></tr>
                         <?php else: foreach ($details as $d): ?>
-                            <?php $isAvail = ($d['is_available'] == 1 && $d['stock_quantity'] > 0); ?>
+                            <?php $isAvail = ($d['availability_status'] === 'AVAILABLE' && $d['stock_quantity'] > 0); ?>
                             <tr>
                                 <td class="fw-semibold"><?= clean($d['vaccine_name']) ?></td>
                                 <td><?= clean($d['hospital_name']) ?></td>
