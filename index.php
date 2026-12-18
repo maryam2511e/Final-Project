@@ -2,15 +2,17 @@
 require_once 'core/Auth.php';
 require_once 'core/helpers.php';
 
+$folder = basename(__DIR__);
+
 if (Auth::check()) {
     $role = Auth::role();
     if ($role === 'ADMIN') {
-        redirect('/vaccination-system/admin/dashboard.php');
+        redirect("/$folder/admin/dashboard.php");
     } elseif ($role === 'PARENT') {
-        redirect('/vaccination-system/parent/dashboard.php');
+        redirect("/$folder/parent/dashboard.php");
     } elseif ($role === 'HOSPITAL') {
-        redirect('/vaccination-system/hospital/dashboard.php');
+        redirect("/$folder/hospital/dashboard.php");
     }
 }
 
-redirect('/vaccination-system/auth/login.php');
+redirect("/$folder/auth/login.php");

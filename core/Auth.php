@@ -51,8 +51,9 @@ class Auth {
 
     // Protect entire page by permission
     public static function requirePermission($permissionSlug) {
+        $folder = basename(dirname(__DIR__));
         if (!self::check()) {
-            header("Location: /vaccination-system/auth/login.php");
+            header("Location: /$folder/auth/login.php");
             exit;
         }
         if (!self::can($permissionSlug)) {
@@ -62,9 +63,10 @@ class Auth {
     }
 
     public static function logout() {
+        $folder = basename(dirname(__DIR__));
         session_unset();
         session_destroy();
-        header("Location: /vaccination-system/auth/login.php");
+        header("Location: /$folder/auth/login.php");
         exit;
     }
 }

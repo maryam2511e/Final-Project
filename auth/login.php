@@ -3,8 +3,10 @@ require_once '../config/database.php';
 require_once '../core/Auth.php';
 require_once '../core/helpers.php';
 
+$folder = basename(dirname(__DIR__));
+
 if (Auth::check()) {
-    redirect('/vaccination-system/index.php');
+    redirect("/$folder/index.php");
 }
 
 $database = new Database();
@@ -25,13 +27,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($user && password_verify($password, $user['password_hash'])) {
             Auth::loginUser($db, $user);
-            redirect('/vaccination-system/index.php');
+            redirect("/$folder/index.php");
         } else {
             $error = "Invalid email, password, or inactive account.";
         }
     }
 }
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>

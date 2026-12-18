@@ -3,8 +3,10 @@ require_once '../config/database.php';
 require_once '../core/Auth.php';
 require_once '../core/helpers.php';
 
+$folder = basename(dirname(__DIR__));
+
 if (Auth::check()) {
-    redirect('/vaccination-system/index.php');
+    redirect("/$folder/index.php");
 }
 
 $database = new Database();
@@ -61,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $db->commit();
                 setFlash('success', 'Account created successfully! Please sign in.');
-                redirect('/vaccination-system/auth/login.php');
+                redirect("/$folder/auth/login.php");
             }
         } catch (Exception $e) {
             if ($db->inTransaction()) {
@@ -72,6 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
