@@ -22,8 +22,8 @@ $db->exec("
         id INT AUTO_INCREMENT PRIMARY KEY,
         hospital_id INT NOT NULL,
         vaccine_id INT NOT NULL,
+        availability_status ENUM('AVAILABLE','UNAVAILABLE') DEFAULT 'AVAILABLE',
         stock_quantity INT DEFAULT 0,
-        is_available TINYINT(1) DEFAULT 1,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         UNIQUE KEY uniq_hosp_vax (hospital_id, vaccine_id)
     )
@@ -31,16 +31,22 @@ $db->exec("
 
 // HANDLE UPDATE STOCK
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $vaccineId   = (int)$_POST['vaccine_id'];
-    $stockQty    = max(0, (int)$_POST['stock_quantity']);
-    $isAvailable = isset($_POST['is_available']) ? 1 : 0;
+    $vaccineId          = (int)$_POST['vaccine_id'];
+    $stockQty           = max(0, (int)$_POST['stock_quantity']);
+    $availabilityStatus = isset($_POST['is_available']) ? 'AVAILABLE' : 'UNAVAILABLE';
 
-    $stmt = $db->prepare("
-        INSERT INTO hospital_vaccines (hospital_id, vaccine_id, stock_quantity, is_available)
-        VALUES (?, ?, ?, ?)
-        ON DUPLICATE KEY UPDATE stock_quantity = VALUES(stock_quantity), is_available = VALUES(is_available)
-    ");
-    $stmt->execute([$hospitalId, $vaccineId, $stockQty, $isAvailable]);
+    $checkStmt = $db->prepare("SELECT id FROM hospital_vaccines WHERE hospital_id = ? AND vaccine_id = ? LIMIT 1");
+    $checkStmt->execute([$hospitalId, $vaccineId]);
+    $existingId = $checkStmt->fetchColumn();
+
+    if ($existingId) {
+        $stmt = $db->prepare("UPDATE hospital_vaccines SET stock_quantity = ?, availability_status = ? WHERE id = ?");
+        $stmt->execute([$stockQty, $availabilityStatus, $existingId]);
+    } else {
+        $stmt = $db->prepare("INSERT INTO hospital_vaccines (hospital_id, vaccine_id, stock_quantity, availability_status) VALUES (?, ?, ?, ?)");
+        $stmt->execute([$hospitalId, $vaccineId, $stockQty, $availabilityStatus]);
+    }
+
     setFlash('success', 'Vaccine availability updated successfully!');
     redirect('update_vaccine.php');
 }
@@ -53,7 +59,7 @@ $vStmt = $db->prepare("
         v.description,
         v.recommended_age_days,
         COALESCE(hv.stock_quantity, 0) AS stock_quantity,
-        COALESCE(hv.is_available, 0) AS is_available
+        COALESCE(hv.availability_status, 'UNAVAILABLE') AS availability_status
     FROM vaccines v
     LEFT JOIN hospital_vaccines hv ON hv.vaccine_id = v.id AND hv.hospital_id = ?
     ORDER BY v.recommended_age_days ASC
@@ -115,7 +121,7 @@ $flash = getFlash();
                                     </td>
                                     <td>
                                         <div class="form-check form-switch">
-                                            <input class="form-check-input" type="checkbox" name="is_available" value="1" <?= $v['is_available'] ? 'checked' : '' ?>>
+                                            <input class="form-check-input" type="checkbox" name="is_available" value="1" <?= $v['availability_status'] === 'AVAILABLE' ? 'checked' : '' ?>>
                                         </div>
                                     </td>
                                     <td>
