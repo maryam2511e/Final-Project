@@ -1,7 +1,8 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../core/helpers.php';
-
+$database = new Database();
+$conn = $database->getConnection();
 if (empty($_SESSION['user_id'])) {
     redirect('login.php');
 }

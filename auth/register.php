@@ -2,7 +2,8 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../core/helpers.php';
 require_once __DIR__ . '/../core/Mailer.php';
-
+$database = new Database();
+$conn = $database->getConnection();
 $errors = [];
 
 $countries = $conn->query("SELECT id, name FROM countries ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
