@@ -12,6 +12,17 @@ if (Auth::check()) {
 $database = new Database();
 $db = $database->getConnection();
 $error = '';
+$cities = [
+    'Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan',
+    'Peshawar', 'Quetta', 'Sialkot', 'Gujranwala', 'Hyderabad', 'Bahawalpur',
+    'Sargodha', 'Sukkur', 'Abbottabad', 'Mardan', 'Rahim Yar Khan', 'Gujrat',
+    'Jhelum', 'Sheikhupura', 'Kasur', 'Okara', 'Sahiwal', 'Larkana',
+    'Mirpur Khas', 'Nawabshah', 'Mingora', 'Chiniot', 'Dera Ghazi Khan',
+    'Muzaffarabad', 'Gilgit'
+];
+
+$errors = [];
+
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $roleType     = clean($_POST['role_type'] ?? '');
@@ -25,16 +36,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $hospitalName = clean($_POST['hospital_name'] ?? '');
     $coords       = clean($_POST['location_coords'] ?? '');
 
-    if (empty($roleType) || empty($fullName) || empty($email) || empty($password) || empty($city)) {
-        $error = "Please fill in all required fields.";
-    } elseif (!in_array($roleType, ['PARENT', 'HOSPITAL'])) {
-        $error = "Invalid role selected.";
-    } else {
+         if (!in_array($roleType, ['PARENT', 'HOSPITAL'], true)) {
+        $errors['role_type'] = "Invalid role selected.";
+    }
+    if ($fullName === '') {
+        $errors['full_name'] = "Full name is required.";
+    }
+    if ($phone === '') {
+        $errors['phone_number'] = "Phone number is required.";
+    } elseif (!preg_match('/^[0-9+\-\s]{10,15}$/', $phone)) {
+        $errors['phone_number'] = "Please enter a valid phone number.";
+    }
+    if ($roleType === 'HOSPITAL' && $hospitalName === '') {
+        $errors['hospital_name'] = "Hospital name is required.";
+    }
+    if ($cnic !== '' && !preg_match('/^[0-9]{5}-[0-9]{7}-[0-9]{1}$/', $cnic)) {
+        $errors['cnic_or_id'] = "CNIC format should be 42101-1234567-1.";
+    }
+    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $errors['email'] = "Please enter a valid email address.";
+    }
+    if (strlen($password) < 8) {
+        $errors['password'] = "Password must be at least 8 characters.";
+    }
+    if ($city === '') {
+        $errors['city'] = "Please select a city.";
+    }
+    if ($address === '') {
+        $errors['address'] = "Complete address is required.";
+    }
+
+    if (empty($errors)) {
         try {
             $checkStmt = $db->prepare("SELECT id FROM users WHERE email = ?");
             $checkStmt->execute([$email]);
             if ($checkStmt->fetch()) {
-                $error = "Email is already registered.";
+                $errors['email'] = "Email is already registered.";
             } else {
                 $db->beginTransaction();
 
@@ -46,6 +83,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $roleStmt = $db->prepare("SELECT id FROM roles WHERE name = ?");
                 $roleStmt->execute([$roleType]);
                 $roleRow = $roleStmt->fetch();
+                if (!$roleRow) {
+                    throw new Exception("Selected role is not configured.");
+                }
 
                 $urStmt = $db->prepare("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)");
                 $urStmt->execute([$userId, $roleRow['id']]);
@@ -72,6 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = "Registration failed: " . $e->getMessage();
         }
     }
+
 }
 ?>
 
@@ -97,10 +138,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
         <div class="auth-body">
             <?php if ($error): ?>
-                <div class="alert alert-danger rounded-3 py-2 small"><i class="bi bi-exclamation-circle me-1"></i> <?= $error ?></div>
+                <div class="alert alert-danger rounded-3 py-2 small"><i class="bi bi-exclamation-circle me-1"></i> <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
+
             <?php endif; ?>
 
-            <form method="POST" action="">
+            <form method="POST" action="" id="registerForm" novalidate>
                 <div class="mb-3">
                     <label class="form-label">Select Account Type *</label>
                     <select name="role_type" id="role_type" class="form-select" onchange="toggleFields()" required>
@@ -156,7 +198,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="row">
                     <div class="col-md-4 mb-3">
                         <label class="form-label">City *</label>
-                        <input type="text" name="city" class="form-control" placeholder="Karachi" required>
+                       <select name="city" id="city" class="form-select <?= isset($errors['city']) ? 'is-invalid' : '' ?>">
+    <option value="">Select City</option>
+    <?php foreach ($cities as $c): ?>
+        <option value="<?= htmlspecialchars($c, ENT_QUOTES, 'UTF-8') ?>" <?= (($city ?? '') === $c) ? 'selected' : '' ?>>
+            <?= htmlspecialchars($c, ENT_QUOTES, 'UTF-8') ?>
+        </option>
+    <?php endforeach; ?>
+</select>
+<?php if (isset($errors['city'])): ?>
+    <div class="text-danger small mt-1"><?= htmlspecialchars($errors['city'], ENT_QUOTES, 'UTF-8') ?></div>
+<?php endif; ?>
+
                     </div>
                     <div class="col-md-8 mb-3">
                         <label class="form-label">Complete Address *</label>
@@ -180,9 +233,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <script>
 function toggleFields() {
     const role = document.getElementById('role_type').value;
-    document.getElementById('hospital_fields').style.display = (role === 'HOSPITAL') ? 'block' : 'none';
-    document.getElementById('parent_fields').style.display = (role === 'PARENT') ? 'block' : 'none';
+    const hospBox = document.getElementById('hospital_fields');
+    const hospInput = document.querySelector('input[name="hospital_name"]');
+    const isHospital = (role === 'HOSPITAL');
+
+    hospBox.style.display = isHospital ? 'block' : 'none';
+    document.getElementById('parent_fields').style.display = isHospital ? 'none' : 'block';
+    if (hospInput) hospInput.required = isHospital;
 }
+document.getElementById('registerForm').addEventListener('submit', function (e) {
+    let valid = true;
+    const clearErr = (name) => {
+        const el = this.querySelector(`[name="${name}"]`);
+        if (!el) return;
+        el.classList.remove('is-invalid');
+        const next = el.nextElementSibling;
+        if (next && next.classList.contains('js-err')) next.remove();
+    };
+    const setErr = (name, msg) => {
+        const el = this.querySelector(`[name="${name}"]`);
+        if (!el) return;
+        valid = false;
+        el.classList.add('is-invalid');
+        let next = el.nextElementSibling;
+        if (!next || !next.classList.contains('js-err')) {
+            next = document.createElement('div');
+            next.className = 'text-danger small mt-1 js-err';
+            el.insertAdjacentElement('afterend', next);
+        }
+        next.textContent = msg;
+    };
+
+    ['full_name','phone_number','hospital_name','cnic_or_id','email','password','city','address'].forEach(clearErr);
+
+    const role = this.role_type.value;
+    if (!this.full_name.value.trim()) setErr('full_name', 'Full name is required.');
+    if (!/^[0-9+\-\s]{10,15}$/.test(this.phone_number.value.trim())) setErr('phone_number', 'Please enter a valid phone number.');
+    if (role === 'HOSPITAL' && !this.hospital_name.value.trim()) setErr('hospital_name', 'Hospital name is required.');
+    const cnicVal = this.cnic_or_id.value.trim();
+    if (cnicVal && !/^[0-9]{5}-[0-9]{7}-[0-9]{1}$/.test(cnicVal)) setErr('cnic_or_id', 'CNIC format should be 42101-1234567-1.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email.value.trim())) setErr('email', 'Please enter a valid email address.');
+    if (this.password.value.length < 8) setErr('password', 'Password must be at least 8 characters.');
+    if (!this.city.value) setErr('city', 'Please select a city.');
+    if (!this.address.value.trim()) setErr('address', 'Complete address is required.');
+
+    if (!valid) e.preventDefault();
+});
+
+
 </script>
 </body>
 </html>
