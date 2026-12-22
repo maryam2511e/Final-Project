@@ -11,7 +11,7 @@ if (!Auth::check() || Auth::role() !== 'ADMIN') {
 $database = new Database();
 $db = $database->getConnection();
 
-// Search / Filter by vaccine name or hospital
+// Search / Filter by vaccine name, hospital, city, state, or country
 $search = trim($_GET['search'] ?? '');
 $statusFilter = $_GET['status'] ?? '';
 
@@ -31,27 +31,39 @@ $summaryStmt = $db->query("
 ");
 $vaccineSummary = $summaryStmt->fetchAll();
 
-// Detailed Hospital-wise Vaccine Availability
+// Detailed Hospital-wise Vaccine Availability (with Country, State, City)
 $sql = "
     SELECT 
         v.name AS vaccine_name,
+        v.recommended_age_days,
+        v.description AS vaccine_desc,
         hp.hospital_name,
         hp.city,
+        co.name AS country_name,
+        st.name AS state_name,
+        ct.name AS city_name,
         COALESCE(hv.stock_quantity, 0) AS stock_quantity,
         COALESCE(hv.availability_status, 'UNAVAILABLE') AS availability_status,
         hv.updated_at
     FROM vaccines v
     CROSS JOIN hospital_profiles hp
+    LEFT JOIN countries co ON hp.country_id = co.id
+    LEFT JOIN states st ON hp.state_id = st.id
+    LEFT JOIN cities ct ON hp.city_id = ct.id
     LEFT JOIN hospital_vaccines hv ON hv.vaccine_id = v.id AND hv.hospital_id = hp.id
     WHERE 1=1
 ";
 $params = [];
 
 if ($search !== '') {
-    $sql .= " AND (v.name LIKE ? OR hp.hospital_name LIKE ? OR hp.city LIKE ?)";
-    $params[] = "%$search%";
-    $params[] = "%$search%";
-    $params[] = "%$search%";
+    $sql .= " AND (v.name LIKE ? OR hp.hospital_name LIKE ? OR hp.city LIKE ? OR ct.name LIKE ? OR st.name LIKE ? OR co.name LIKE ?)";
+    $like = "%$search%";
+    $params[] = $like;
+    $params[] = $like;
+    $params[] = $like;
+    $params[] = $like;
+    $params[] = $like;
+    $params[] = $like;
 }
 
 if ($statusFilter === 'available') {
@@ -110,7 +122,7 @@ $details = $dStmt->fetchAll();
                                     <span class="fw-bold"><?= clean($vs['name']) ?></span><br>
                                     <small class="text-muted"><?= clean($vs['description']) ?></small>
                                 </td>
-                                <td><?= (int)$vs['recommended_age_days'] ?> days</td>
+                                <td><?= e(formatRecommendedAge((int)$vs['recommended_age_days'])) ?></td>
                                 <td><strong><?= (int)$vs['total_stock'] ?></strong> doses</td>
                                 <td><?= (int)$vs['available_hospitals'] ?> hospital(s)</td>
                                 <td>
@@ -131,7 +143,7 @@ $details = $dStmt->fetchAll();
         <div class="card-custom p-3 mb-4">
             <form method="GET" class="row g-2">
                 <div class="col-md-6">
-                    <input type="text" name="search" class="form-control" placeholder="Search vaccine, hospital name or city..." value="<?= clean($search) ?>">
+                    <input type="text" name="search" class="form-control" placeholder="Search vaccine, hospital, city, state or country..." value="<?= clean($search) ?>">
                 </div>
                 <div class="col-md-4">
                     <select name="status" class="form-select">
@@ -157,7 +169,7 @@ $details = $dStmt->fetchAll();
                         <tr>
                             <th>Vaccine</th>
                             <th>Hospital</th>
-                            <th>City</th>
+                            <th>Location</th>
                             <th>Stock Qty</th>
                             <th>Status</th>
                             <th>Last Updated</th>
@@ -169,9 +181,12 @@ $details = $dStmt->fetchAll();
                         <?php else: foreach ($details as $d): ?>
                             <?php $isAvail = ($d['availability_status'] === 'AVAILABLE' && $d['stock_quantity'] > 0); ?>
                             <tr>
-                                <td class="fw-semibold"><?= clean($d['vaccine_name']) ?></td>
+                                <td>
+                                    <span class="fw-semibold"><?= clean($d['vaccine_name']) ?></span><br>
+                                    <small class="text-muted">Age: <?= e(formatRecommendedAge((int)$d['recommended_age_days'])) ?></small>
+                                </td>
                                 <td><?= clean($d['hospital_name']) ?></td>
-                                <td><?= clean($d['city']) ?></td>
+                                <td><?= e($d['city_name'] ?: $d['city']) ?><?= $d['state_name'] ? ', ' . e($d['state_name']) : '' ?><?= $d['country_name'] ? ', ' . e($d['country_name']) : '' ?></td>
                                 <td><?= (int)$d['stock_quantity'] ?></td>
                                 <td>
                                     <?php if ($isAvail): ?>

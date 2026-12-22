@@ -14,12 +14,16 @@ $totalHospitals  = $db->query("SELECT COUNT(*) FROM hospital_profiles")->fetchCo
 $pendingBookings = $db->query("SELECT COUNT(*) FROM appointments WHERE admin_status = 'PENDING'")->fetchColumn();
 $totalVaccinated = $db->query("SELECT COUNT(*) FROM vaccination_records")->fetchColumn();
 
-// Fetch All Child Details with Parent Info
+// Fetch All Child Details with Parent Info & Country/State/City
 $children = $db->query("
-    SELECT c.*, u.full_name AS parent_name, u.phone_number AS parent_phone, pp.city
+    SELECT c.*, u.full_name AS parent_name, u.phone_number AS parent_phone, pp.city,
+           co.name AS country_name, st.name AS state_name, ct.name AS city_name
     FROM children c
     JOIN parent_profiles pp ON c.parent_id = pp.id
     JOIN users u ON pp.user_id = u.id
+    LEFT JOIN countries co ON pp.country_id = co.id
+    LEFT JOIN states st ON pp.state_id = st.id
+    LEFT JOIN cities ct ON pp.city_id = ct.id
     ORDER BY c.created_at DESC
 ")->fetchAll();
 
@@ -28,6 +32,7 @@ $upcoming = $db->query("
     SELECT 
         c.full_name AS child_name,
         v.name AS vaccine_name,
+        v.recommended_age_days,
         DATE_ADD(c.date_of_birth, INTERVAL v.recommended_age_days DAY) AS due_date,
         u.full_name AS parent_name
     FROM children c
@@ -114,7 +119,10 @@ $upcoming = $db->query("
                         <?php else: foreach ($upcoming as $row): ?>
                             <tr>
                                 <td class="fw-semibold"><?= clean($row['child_name']) ?></td>
-                                <td><span class="badge-soft-info"><?= clean($row['vaccine_name']) ?></span></td>
+                                <td>
+                                    <span class="badge-soft-info"><?= clean($row['vaccine_name']) ?></span><br>
+                                    <small class="text-muted">Age: <?= e(formatRecommendedAge((int)$row['recommended_age_days'])) ?></small>
+                                </td>
                                 <td><?= date('d M Y', strtotime($row['due_date'])) ?></td>
                                 <td><?= clean($row['parent_name']) ?></td>
                             </tr>
@@ -138,7 +146,7 @@ $upcoming = $db->query("
                             <th>Gender</th>
                             <th>Blood Group</th>
                             <th>Parent Name</th>
-                            <th>City</th>
+                            <th>Location</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -149,9 +157,9 @@ $upcoming = $db->query("
                                 <td class="fw-semibold"><?= clean($child['full_name']) ?></td>
                                 <td><?= date('d M Y', strtotime($child['date_of_birth'])) ?></td>
                                 <td><?= clean($child['gender']) ?></td>
-                                <td><?= clean($child['blood_group'] ?: 'N/A') ?></td>
+                                <td><?= clean($child['blood_group'] ?: 'Unknown') ?></td>
                                 <td><?= clean($child['parent_name']) ?> <br><small class="text-muted"><?= clean($child['parent_phone']) ?></small></td>
-                                <td><?= clean($child['city']) ?></td>
+                                <td><?= e($child['city_name'] ?: $child['city']) ?><?= $child['state_name'] ? ', ' . e($child['state_name']) : '' ?><?= $child['country_name'] ? ', ' . e($child['country_name']) : '' ?></td>
                             </tr>
                         <?php endforeach; endif; ?>
                     </tbody>

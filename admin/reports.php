@@ -16,6 +16,7 @@ $stmt = $db->prepare("
         vr.*,
         c.full_name AS child_name,
         v.name AS vaccine_name,
+        v.recommended_age_days,
         hp.hospital_name
     FROM vaccination_records vr
     JOIN children c ON vr.child_id = c.id
@@ -89,7 +90,10 @@ $records = $stmt->fetchAll();
                             <tr>
                                 <td><?= date('d M Y', strtotime($r['administered_date'])) ?><br><small class="text-muted"><?= date('h:i A', strtotime($r['administered_time'])) ?></small></td>
                                 <td class="fw-bold"><?= clean($r['child_name']) ?></td>
-                                <td><span class="badge-soft-success"><?= clean($r['vaccine_name']) ?></span></td>
+                                <td>
+                                    <span class="badge-soft-success"><?= clean($r['vaccine_name']) ?></span><br>
+                                    <small class="text-muted">Age: <?= e(formatRecommendedAge((int)$r['recommended_age_days'])) ?></small>
+                                </td>
                                 <td><?= clean($r['hospital_name']) ?></td>
                                 <td><?= clean($r['batch_number'] ?: 'N/A') ?></td>
                                 <td><?= clean($r['administered_by'] ?: 'Staff') ?></td>

@@ -6,43 +6,44 @@ require_once '../core/helpers.php';
 Auth::requirePermission('child.manage_own');
 
 $database = new Database();
-$db = $database->getConnection();
+$db =$database->getConnection();
 
 // Logged-in parent ki profile ID fetch karna
-$pStmt = $db->prepare("SELECT id FROM parent_profiles WHERE user_id = ? LIMIT 1");
+$pStmt =$db->prepare("SELECT id FROM parent_profiles WHERE user_id = ? LIMIT 1");
 $pStmt->execute([$_SESSION['user_id']]);
-$parentId = $pStmt->fetchColumn();
+$parentId =$pStmt->fetchColumn();
 
 if (!$parentId) {
     die("Parent profile not found. Please contact admin.");
 }
 
 // KPI Counts
-$cStmt = $db->prepare("SELECT COUNT(*) FROM children WHERE parent_id = ?");
+$cStmt =$db->prepare("SELECT COUNT(*) FROM children WHERE parent_id = ?");
 $cStmt->execute([$parentId]);
-$totalChildren = $cStmt->fetchColumn();
+$totalChildren =$cStmt->fetchColumn();
 
-$bStmt = $db->prepare("
+$bStmt =$db->prepare("
     SELECT COUNT(*) FROM appointments a
     JOIN children c ON a.child_id = c.id
-    WHERE c.parent_id = ? AND a.admin_status = 'PENDING'
+    WHERE c.parent_id = ? AND a.admin_status = 'PENDING' AND a.hospital_status = 'PENDING'
 ");
 $bStmt->execute([$parentId]);
-$pendingBookings = $bStmt->fetchColumn();
+$pendingBookings =$bStmt->fetchColumn();
 
-$vStmt = $db->prepare("
+$vStmt =$db->prepare("
     SELECT COUNT(*) FROM vaccination_records vr
     JOIN children c ON vr.child_id = c.id
     WHERE c.parent_id = ?
 ");
 $vStmt->execute([$parentId]);
-$completedShots = $vStmt->fetchColumn();
+$completedShots =$vStmt->fetchColumn();
 
 // Upcoming Vaccination Alerts (DOB + recommended_age_days)
-$uStmt = $db->prepare("
+$uStmt =$db->prepare("
     SELECT 
         c.full_name AS child_name,
         v.name AS vaccine_name,
+        v.recommended_age_days,
         DATE_ADD(c.date_of_birth, INTERVAL v.recommended_age_days DAY) AS due_date,
         DATEDIFF(DATE_ADD(c.date_of_birth, INTERVAL v.recommended_age_days DAY), CURDATE()) AS days_left
     FROM children c
@@ -55,11 +56,11 @@ $uStmt = $db->prepare("
     LIMIT 8
 ");
 $uStmt->execute([$parentId]);
-$upcoming = $uStmt->fetchAll();
+$upcoming =$uStmt->fetchAll();
 
 // Recent Appointments Status
-$aStmt = $db->prepare("
-    SELECT a.*, c.full_name AS child_name, v.name AS vaccine_name, hp.hospital_name
+$aStmt =$db->prepare("
+    SELECT a.*, c.full_name AS child_name, v.name AS vaccine_name, v.recommended_age_days, hp.hospital_name
     FROM appointments a
     JOIN children c ON a.child_id = c.id
     JOIN vaccines v ON a.vaccine_id = v.id
@@ -69,7 +70,9 @@ $aStmt = $db->prepare("
     LIMIT 5
 ");
 $aStmt->execute([$parentId]);
-$appointments = $aStmt->fetchAll();
+$appointments =$aStmt->fetchAll();
+
+$flash = getFlash();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -92,6 +95,10 @@ $appointments = $aStmt->fetchAll();
             </div>
             <span class="badge-soft-info"><i class="bi bi-person-circle me-1"></i> <?= clean($_SESSION['full_name']) ?></span>
         </div>
+
+        <?php if ($flash): ?>
+            <div class="alert alert-<?= e($flash['type']) ?> rounded-3"><?= e($flash['message']) ?></div>
+        <?php endif; ?>
 
         <!-- KPI Stats -->
         <div class="row g-3 mb-4">
@@ -134,16 +141,19 @@ $appointments = $aStmt->fetchAll();
                     <tbody>
                         <?php if (empty($upcoming)): ?>
                             <tr><td colspan="4" class="text-center text-muted py-3">No upcoming vaccinations due. Add a child profile to get started!</td></tr>
-                        <?php else: foreach ($upcoming as $u): ?>
+                        <?php else: foreach ($upcoming as$u): ?>
                             <tr>
                                 <td class="fw-semibold"><?= clean($u['child_name']) ?></td>
-                                <td><span class="badge-soft-info"><?= clean($u['vaccine_name']) ?></span></td>
+                                <td>
+                                    <span class="badge-soft-info"><?= clean($u['vaccine_name']) ?></span><br>
+                                    <small class="text-muted">Age: <?= e(formatRecommendedAge((int)$u['recommended_age_days'])) ?></small>
+                                </td>
                                 <td><?= date('d M Y', strtotime($u['due_date'])) ?></td>
                                 <td>
                                     <?php if ($u['days_left'] <= 7): ?>
-                                        <span class="badge-soft-danger">Due in <?= $u['days_left'] ?> days</span>
+                                        <span class="badge-soft-danger">Due in <?= (int)$u['days_left'] ?> days</span>
                                     <?php else: ?>
-                                        <span class="badge-soft-warning">In <?= $u['days_left'] ?> days</span>
+                                        <span class="badge-soft-warning">In <?= (int)$u['days_left'] ?> days</span>
                                     <?php endif; ?>
                                 </td>
                             </tr>
@@ -167,22 +177,35 @@ $appointments = $aStmt->fetchAll();
                             <th>Vaccine</th>
                             <th>Date & Time</th>
                             <th>Admin Status</th>
+                            <th>Hospital Status</th>
                             <th>Vaccination</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if (empty($appointments)): ?>
-                            <tr><td colspan="6" class="text-center text-muted py-3">No appointments booked yet.</td></tr>
-                        <?php else: foreach ($appointments as $a): ?>
+                            <tr><td colspan="7" class="text-center text-muted py-3">No appointments booked yet.</td></tr>
+                        <?php else: foreach ($appointments as$a): ?>
                             <tr>
                                 <td class="fw-semibold"><?= clean($a['child_name']) ?></td>
                                 <td><?= clean($a['hospital_name']) ?></td>
-                                <td><?= clean($a['vaccine_name']) ?></td>
+                                <td>
+                                    <span class="badge-soft-info"><?= clean($a['vaccine_name']) ?></span><br>
+                                    <small class="text-muted">Age: <?= e(formatRecommendedAge((int)$a['recommended_age_days'])) ?></small>
+                                </td>
                                 <td><?= date('d M Y', strtotime($a['requested_date'])) ?> <small class="text-muted"><?= date('h:i A', strtotime($a['requested_time'])) ?></small></td>
                                 <td>
                                     <?php if ($a['admin_status'] === 'APPROVED'): ?>
                                         <span class="badge-soft-success">Approved</span>
                                     <?php elseif ($a['admin_status'] === 'REJECTED'): ?>
+                                        <span class="badge-soft-danger">Rejected</span>
+                                    <?php else: ?>
+                                        <span class="badge-soft-warning">Pending</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if (($a['hospital_status'] ?? 'PENDING') === 'APPROVED'): ?>
+                                        <span class="badge-soft-success">Approved</span>
+                                    <?php elseif (($a['hospital_status'] ?? 'PENDING') === 'REJECTED'): ?>
                                         <span class="badge-soft-danger">Rejected</span>
                                     <?php else: ?>
                                         <span class="badge-soft-warning">Pending</span>

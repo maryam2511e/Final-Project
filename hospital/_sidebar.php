@@ -11,7 +11,10 @@
         <a href="update_vaccine.php" class="nav-link-item <?= $currentPage === 'update_vaccine.php' ? 'active' : '' ?>">
             <i class="bi bi-capsule"></i> Vaccine Stock
         </a>
-        <a href="../auth/logout.php" class="nav-link-item text-danger mt-4">
+        <a href="../auth/change_password.php" class="nav-link-item mt-3">
+            <i class="bi bi-key"></i> Change Password
+        </a>
+        <a href="../auth/logout.php" class="nav-link-item text-danger mt-2">
             <i class="bi bi-box-arrow-left"></i> Logout
         </a>
     </nav>

@@ -15,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['appointment_id'], $_P
     $status        = $_POST['status']; // 'APPROVED' or 'REJECTED'
     $remarks       = clean($_POST['admin_remarks'] ?? '');
 
-    if (in_array($status, ['APPROVED', 'REJECTED'])) {
+    if (in_array($status, ['APPROVED', 'REJECTED'], true)) {
         $stmt = $db->prepare("
             UPDATE appointments 
             SET admin_status = ?, reviewed_by_admin_id = ?, admin_remarks = ?
@@ -33,6 +33,8 @@ $bookings = $db->query("
         a.*,
         c.full_name AS child_name,
         v.name AS vaccine_name,
+        v.recommended_age_days,
+        v.description AS vaccine_desc,
         hp.hospital_name,
         u.full_name AS parent_name
     FROM appointments a
@@ -68,7 +70,7 @@ $flash = getFlash();
         </div>
 
         <?php if ($flash): ?>
-            <div class="alert alert-<?= $flash['type'] ?> rounded-3"><?= $flash['message'] ?></div>
+            <div class="alert alert-<?= e($flash['type']) ?> rounded-3"><?= e($flash['message']) ?></div>
         <?php endif; ?>
 
         <div class="card-custom">
@@ -81,13 +83,14 @@ $flash = getFlash();
                             <th>Vaccine</th>
                             <th>Requested Date & Time</th>
                             <th>Admin Status</th>
-                            <th>Hospital Status</th>
+                            <th>Hospital Approval</th>
+                            <th>Vaccination</th>
                             <th>Action</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if (empty($bookings)): ?>
-                            <tr><td colspan="7" class="text-center text-muted py-4">No booking requests yet.</td></tr>
+                            <tr><td colspan="8" class="text-center text-muted py-4">No booking requests yet.</td></tr>
                         <?php else: foreach ($bookings as $b): ?>
                             <tr>
                                 <td>
@@ -95,12 +98,24 @@ $flash = getFlash();
                                     <small class="text-muted"><?= clean($b['parent_name']) ?></small>
                                 </td>
                                 <td><?= clean($b['hospital_name']) ?></td>
-                                <td><span class="badge-soft-info"><?= clean($b['vaccine_name']) ?></span></td>
+                                <td>
+                                    <span class="badge-soft-info"><?= clean($b['vaccine_name']) ?></span><br>
+                                    <small class="text-muted">Age: <?= e(formatRecommendedAge((int)$b['recommended_age_days'])) ?></small>
+                                </td>
                                 <td><?= date('d M Y', strtotime($b['requested_date'])) ?><br><small class="text-muted"><?= date('h:i A', strtotime($b['requested_time'])) ?></small></td>
                                 <td>
                                     <?php if ($b['admin_status'] === 'APPROVED'): ?>
                                         <span class="badge-soft-success">Approved</span>
                                     <?php elseif ($b['admin_status'] === 'REJECTED'): ?>
+                                        <span class="badge-soft-danger">Rejected</span>
+                                    <?php else: ?>
+                                        <span class="badge-soft-warning">Pending</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if (($b['hospital_status'] ?? 'PENDING') === 'APPROVED'): ?>
+                                        <span class="badge-soft-success">Approved</span>
+                                    <?php elseif (($b['hospital_status'] ?? 'PENDING') === 'REJECTED'): ?>
                                         <span class="badge-soft-danger">Rejected</span>
                                     <?php else: ?>
                                         <span class="badge-soft-warning">Pending</span>
@@ -118,7 +133,7 @@ $flash = getFlash();
                                 <td>
                                     <?php if ($b['admin_status'] === 'PENDING'): ?>
                                         <form method="POST" class="d-flex gap-1">
-                                            <input type="hidden" name="appointment_id" value="<?= $b['id'] ?>">
+                                            <input type="hidden" name="appointment_id" value="<?= (int)$b['id'] ?>">
                                             <button type="submit" name="status" value="APPROVED" class="btn btn-sm btn-success" title="Approve">
                                                 <i class="bi bi-check-lg"></i>
                                             </button>

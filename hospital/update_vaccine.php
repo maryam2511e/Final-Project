@@ -91,7 +91,7 @@ $flash = getFlash();
         </div>
 
         <?php if ($flash): ?>
-            <div class="alert alert-<?= $flash['type'] ?> rounded-3"><?= $flash['message'] ?></div>
+            <div class="alert alert-<?= e($flash['type']) ?> rounded-3"><?= e($flash['message']) ?></div>
         <?php endif; ?>
 
         <div class="card-custom">
@@ -110,12 +110,12 @@ $flash = getFlash();
                         <?php foreach ($vaccines as $v): ?>
                             <tr>
                                 <form method="POST">
-                                    <input type="hidden" name="vaccine_id" value="<?= $v['id'] ?>">
+                                    <input type="hidden" name="vaccine_id" value="<?= (int)$v['id'] ?>">
                                     <td>
                                         <span class="fw-bold"><?= clean($v['name']) ?></span><br>
                                         <small class="text-muted"><?= clean($v['description']) ?></small>
                                     </td>
-                                    <td><?= $v['recommended_age_days'] ?> days</td>
+                                    <td><?= e(formatRecommendedAge((int)$v['recommended_age_days'])) ?></td>
                                     <td style="width: 150px;">
                                         <input type="number" name="stock_quantity" min="0" class="form-control form-control-sm" value="<?= (int)$v['stock_quantity'] ?>">
                                     </td>
