@@ -93,37 +93,120 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 }
 
 // HANDLE UPDATE HOSPITAL (never resets is_verified / is_approved / entry_origin)
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update') {
+
+// HANDLE UPDATE HOSPITAL
+// Never resets is_verified / is_approved / entry_origin
+if (
+    $_SERVER['REQUEST_METHOD'] === 'POST' &&
+    ($_POST['action'] ?? '') === 'update'
+) {
     Auth::requirePermission('hospital.update');
-    $id           = (int)$_POST['hospital_id'];
-    $hospitalName = clean($_POST['hospital_name'] ?? '');
+
+    $id           = filter_var($_POST['hospital_id'] ?? null, FILTER_VALIDATE_INT);
+    $hospitalName = trim($_POST['hospital_name'] ?? '');
     $countryId    = (int)($_POST['country_id'] ?? 0);
     $stateId      = (int)($_POST['state_id'] ?? 0);
     $cityId       = (int)($_POST['city_id'] ?? 0);
-    $address      = clean($_POST['address'] ?? '');
-    $coords       = clean($_POST['location_coords'] ?? '');
+    $address      = trim($_POST['address'] ?? '');
+    $coords       = trim($_POST['location_coords'] ?? '');
 
-    $cityName = '';
-    if ($cityId && $stateId) {
-        $cStmt = $db->prepare("SELECT name FROM cities WHERE id = ? AND state_id = ?");
-        $cStmt->execute([$cityId, $stateId]);
-        $cityName = $cStmt->fetchColumn() ?: '';
+    $errors = [];
+
+    if (!$id || $id <= 0) {
+        $errors[] = 'Invalid hospital selected.';
     }
 
-    if ($hospitalName === '' || $address === '' || !$countryId || !$stateId || !$cityId || $cityName === '') {
-        setFlash('danger', 'Please fill in all required hospital and location fields.');
+    if ($hospitalName === '' || strlen($hospitalName) > 150) {
+        $errors[] = 'Hospital name is required (maximum 150 characters).';
+    }
+
+    if (!$countryId || !$stateId || !$cityId) {
+        $errors[] = 'Country, State, and City are required.';
+    }
+
+    if ($address === '' || strlen($address) > 255) {
+        $errors[] = 'Address is required (maximum 255 characters).';
+    }
+
+    // Verify hospital exists
+    $checkHospital = $db->prepare("
+        SELECT id FROM hospital_profiles WHERE id = ?
+    ");
+    $checkHospital->execute([$id]);
+
+    if (!$checkHospital->fetchColumn()) {
+        $errors[] = 'Hospital not found.';
+    }
+
+    // Validate Country, State and City relationship
+    $cityName = '';
+
+    if ($countryId && $stateId && $cityId) {
+        $cStmt = $db->prepare("
+            SELECT ct.name
+            FROM cities ct
+            INNER JOIN states st ON st.id = ct.state_id
+            WHERE ct.id = ?
+              AND ct.state_id = ?
+              AND st.country_id = ?
+        ");
+
+        $cStmt->execute([$cityId, $stateId, $countryId]);
+        $cityName = $cStmt->fetchColumn() ?: '';
+
+        if ($cityName === '') {
+            $errors[] = 'Invalid Country, State, or City selection.';
+        }
+    }
+
+    if (!empty($errors)) {
+        setFlash('danger', implode('<br>', $errors));
         redirect('hospitals.php');
     }
 
-    $stmt = $db->prepare("
-        UPDATE hospital_profiles
-        SET hospital_name = ?, country_id = ?, state_id = ?, city_id = ?, city = ?, address = ?, location_coords = ?
-        WHERE id = ?
-    ");
-    $stmt->execute([$hospitalName, $countryId, $stateId, $cityId, $cityName, $address, $coords, $id]);
-    setFlash('success', 'Hospital updated successfully!');
+    try {
+        $db->beginTransaction();
+
+        $stmt = $db->prepare("
+            UPDATE hospital_profiles
+            SET
+                hospital_name = ?,
+                country_id = ?,
+                state_id = ?,
+                city_id = ?,
+                city = ?,
+                address = ?,
+                location_coords = ?
+            WHERE id = ?
+        ");
+
+        $stmt->execute([
+            clean($hospitalName),
+            $countryId,
+            $stateId,
+            $cityId,
+            clean($cityName),
+            clean($address),
+            clean($coords),
+            $id
+        ]);
+
+        $db->commit();
+
+        setFlash('success', 'Hospital details updated successfully!');
+
+    } catch (Exception $e) {
+
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+
+        setFlash('danger', 'Error updating hospital details.');
+    }
+
     redirect('hospitals.php');
 }
+
 
 // HANDLE DELETE HOSPITAL
 if (isset($_GET['delete'])) {
@@ -231,65 +314,184 @@ $flash = getFlash();
                             </tr>
 
                             <!-- Edit Modal -->
-                            <div class="modal fade" id="editModal<?= (int)$h['id'] ?>" tabindex="-1">
-                                <div class="modal-dialog modal-lg">
-                                    <form method="POST" class="modal-content" novalidate>
-                                        <input type="hidden" name="action" value="update">
-                                        <input type="hidden" name="hospital_id" value="<?= (int)$h['id'] ?>">
-                                        <div class="modal-header">
-                                            <h5 class="modal-title">Edit Hospital</h5>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <div class="mb-3">
-                                                <label class="form-label">Hospital Name *</label>
-                                                <input type="text" name="hospital_name" class="form-control" value="<?= clean($h['hospital_name']) ?>">
-                                            </div>
-                                            <div class="row g-2 mb-3 loc-group">
-                                                <div class="col-md-4">
-                                                    <label class="form-label">Country *</label>
-                                                    <select name="country_id" class="form-select loc-country">
-                                                        <option value="">-- Select Country --</option>
-                                                        <?php foreach ($countries as $c): ?>
-                                                            <option value="<?= (int)$c['id'] ?>" <?= ($h['country_id'] ?: 1) == $c['id'] ? 'selected' : '' ?>><?= e($c['name']) ?></option>
-                                                        <?php endforeach; ?>
-                                                    </select>
-                                                </div>
-                                                <div class="col-md-4">
-                                                    <label class="form-label">State / Province *</label>
-                                                    <select name="state_id" class="form-select loc-state">
-                                                        <option value="">-- Select State --</option>
-                                                        <?php foreach ($states as $s): ?>
-                                                            <option value="<?= (int)$s['id'] ?>" data-country="<?= (int)$s['country_id'] ?>" <?= $h['state_id'] == $s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?></option>
-                                                        <?php endforeach; ?>
-                                                    </select>
-                                                </div>
-                                                <div class="col-md-4">
-                                                    <label class="form-label">City *</label>
-                                                    <input type="text" class="form-control form-control-sm mb-1 loc-city-search" placeholder="Search city (e.g. K)...">
-                                                    <select name="city_id" class="form-select loc-city">
-                                                        <option value="">-- Select City --</option>
-                                                        <?php foreach ($cities as $ct): ?>
-                                                            <option value="<?= (int)$ct['id'] ?>" data-state="<?= (int)$ct['state_id'] ?>" <?= $h['city_id'] == $ct['id'] ? 'selected' : '' ?>><?= e($ct['name']) ?></option>
-                                                        <?php endforeach; ?>
-                                                    </select>
-                                                </div>
-                                            </div>
-                                            <div class="mb-3">
-                                                <label class="form-label">Address *</label>
-                                                <textarea name="address" class="form-control"><?= clean($h['address']) ?></textarea>
-                                            </div>
-                                            <div class="mb-3">
-                                                <label class="form-label">Coordinates / Map Link</label>
-                                                <input type="text" name="location_coords" class="form-control" value="<?= clean($h['location_coords']) ?>">
-                                            </div>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="submit" class="btn btn-primary">Save Changes</button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
+                            
+<!-- Edit Modal -->
+<div class="modal fade" id="editModal<?= (int)$h['id'] ?>" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <form method="POST" class="modal-content needs-validation" novalidate>
+
+            <input type="hidden" name="action" value="update">
+
+            <input type="hidden"
+                   name="hospital_id"
+                   value="<?= (int)$h['id'] ?>">
+
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">
+                    <i class="bi bi-pencil-square me-2"></i>
+                    Edit Hospital
+                </h5>
+
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body">
+
+                <!-- Hospital Name -->
+                <div class="mb-3">
+                    <label class="form-label">Hospital Name *</label>
+
+                    <input type="text"
+                           name="hospital_name"
+                           class="form-control"
+                           value="<?= e($h['hospital_name']) ?>"
+                           maxlength="150"
+                           required>
+
+                    <div class="invalid-feedback">
+                        Hospital name is required.
+                    </div>
+                </div>
+
+                <!-- Location -->
+                <div class="row g-2 mb-3 loc-group">
+
+                    <div class="col-md-4">
+                        <label class="form-label">Country *</label>
+
+                        <select name="country_id"
+                                class="form-select loc-country"
+                                required>
+
+                            <option value="">-- Select Country --</option>
+
+                            <?php foreach ($countries as $c): ?>
+                                <option value="<?= (int)$c['id'] ?>"
+                                    <?= (int)$h['country_id'] === (int)$c['id'] ? 'selected' : '' ?>>
+                                    <?= e($c['name']) ?>
+                                </option>
+                            <?php endforeach; ?>
+
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">State / Province *</label>
+
+                        <select name="state_id"
+                                class="form-select loc-state"
+                                required>
+
+                            <option value="">-- Select State --</option>
+
+                            <?php foreach ($states as $s): ?>
+                                <option value="<?= (int)$s['id'] ?>"
+                                        data-country="<?= (int)$s['country_id'] ?>"
+                                    <?= (int)$h['state_id'] === (int)$s['id'] ? 'selected' : '' ?>>
+                                    <?= e($s['name']) ?>
+                                </option>
+                            <?php endforeach; ?>
+
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">City *</label>
+
+                        <input type="text"
+                               class="form-control form-control-sm mb-1 loc-city-search"
+                               placeholder="Search city...">
+
+                        <select name="city_id"
+                                class="form-select loc-city"
+                                required>
+
+                            <option value="">-- Select City --</option>
+
+                            <?php foreach ($cities as $ct): ?>
+                                <option value="<?= (int)$ct['id'] ?>"
+                                        data-state="<?= (int)$ct['state_id'] ?>"
+                                    <?= (int)$h['city_id'] === (int)$ct['id'] ? 'selected' : '' ?>>
+                                    <?= e($ct['name']) ?>
+                                </option>
+                            <?php endforeach; ?>
+
+                        </select>
+                    </div>
+
+                </div>
+
+                <!-- Address -->
+                <div class="mb-3">
+                    <label class="form-label">Hospital Address *</label>
+
+                    <textarea name="address"
+                              class="form-control"
+                              rows="3"
+                              maxlength="255"
+                              required><?= e($h['address']) ?></textarea>
+                </div>
+
+                <!-- Coordinates -->
+                <div class="mb-3">
+                    <label class="form-label">
+                        Coordinates / Google Maps Link
+                    </label>
+
+                    <input type="text"
+                           name="location_coords"
+                           class="form-control"
+                           value="<?= e($h['location_coords'] ?? '') ?>"
+                           placeholder="24.8607, 67.0011">
+                </div>
+
+                <!-- Current Status -->
+                <div class="mb-3">
+                    <label class="form-label">Current Approval Status</label>
+
+                    <div>
+                        <?php if (
+                            (int)$h['is_verified'] === 1 &&
+                            (int)$h['is_approved'] === 1
+                        ): ?>
+                            <span class="badge bg-success">
+                                Approved
+                            </span>
+                        <?php else: ?>
+                            <span class="badge bg-warning text-dark">
+                                Pending
+                            </span>
+                        <?php endif; ?>
+                    </div>
+
+                    <small class="text-muted">
+                        Editing hospital details will not change its approval status.
+                    </small>
+                </div>
+
+            </div>
+
+            <div class="modal-footer">
+
+                <button type="button"
+                        class="btn btn-secondary"
+                        data-bs-dismiss="modal">
+                    Cancel
+                </button>
+
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-check-lg me-1"></i>
+                    Save Changes
+                </button>
+
+            </div>
+
+        </form>
+    </div>
+</div>
+
                         <?php endforeach; endif; ?>
                     </tbody>
                 </table>
@@ -379,6 +581,25 @@ $flash = getFlash();
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+
+// Bootstrap form validation
+document.querySelectorAll('.needs-validation').forEach(form => {
+
+    form.addEventListener('submit', event => {
+
+        if (!form.checkValidity()) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+
+        form.classList.add('was-validated');
+
+    });
+
+});
+
+
+
 document.querySelectorAll('.loc-group').forEach(group => {
     const country = group.querySelector('.loc-country');
     const state   = group.querySelector('.loc-state');

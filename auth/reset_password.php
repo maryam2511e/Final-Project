@@ -2,6 +2,9 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../core/helpers.php';
 
+$database = new Database();
+$conn = $database->getConnection();
+
 $token = trim($_GET['token'] ?? $_POST['token'] ?? '');
 $errors = [];
 $validUser = null;

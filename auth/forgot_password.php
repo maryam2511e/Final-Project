@@ -3,6 +3,10 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../core/helpers.php';
 require_once __DIR__ . '/../core/Mailer.php';
 
+$database = new Database();
+$conn = $database->getConnection();
+
+
 $errors = [];
 $success = '';
 
