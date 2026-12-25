@@ -24,12 +24,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $validUser) {
     $password = $_POST['password'] ?? '';
     $confirm  = $_POST['confirm_password'] ?? '';
 
-    if (strlen($password) < 8) {
+       if (strlen($password) < 8) {
         $errors[] = 'Password must be at least 8 characters long.';
+    } elseif (!preg_match('/[A-Z]/', $password)) {
+        $errors[] = 'Password must include at least one uppercase letter.';
+    } elseif (!preg_match('/[a-z]/', $password)) {
+        $errors[] = 'Password must include at least one lowercase letter.';
+    } elseif (!preg_match('/[0-9]/', $password)) {
+        $errors[] = 'Password must include at least one number.';
+    } elseif (!preg_match('/[^A-Za-z0-9]/', $password)) {
+        $errors[] = 'Password must include at least one special character.';
     }
     if ($password !== $confirm) {
         $errors[] = 'Passwords do not match.';
     }
+
 
     if (empty($errors)) {
         $hash = password_hash($password, PASSWORD_DEFAULT);
@@ -83,8 +92,13 @@ if (form) {
     const p2 = document.getElementById('confirm_password').value;
     const box = document.getElementById('js-errors');
     const errs = [];
-    if (p1.length < 8) errs.push('Password must be at least 8 characters long.');
+       if (p1.length < 8) errs.push('Password must be at least 8 characters long.');
+    else if (!/[A-Z]/.test(p1)) errs.push('Password must include at least one uppercase letter.');
+    else if (!/[a-z]/.test(p1)) errs.push('Password must include at least one lowercase letter.');
+    else if (!/[0-9]/.test(p1)) errs.push('Password must include at least one number.');
+    else if (!/[^A-Za-z0-9]/.test(p1)) errs.push('Password must include at least one special character.');
     if (p1 !== p2) errs.push('Passwords do not match.');
+
     if (errs.length) {
       e.preventDefault();
       box.innerHTML = '<ul class="mb-0">' + errs.map(x => '<li>' + x + '</li>').join('') + '</ul>';

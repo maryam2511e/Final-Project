@@ -23,14 +23,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $hospitalName = trim($_POST['hospital_name'] ?? '');
     $coords       = trim($_POST['location_coords'] ?? '');
 
-    if (!in_array($role, ['PARENT', 'HOSPITAL'], true)) $errors[] = 'Please select a valid account type.';
-    if ($fullName === '') $errors[] = 'Full name is required.';
+        if ($fullName === '') {
+        $errors[] = 'Full name is required.';
+    } elseif (!preg_match('/^[A-Za-z\s]+$/', $fullName)) {
+        $errors[] = 'Full name can only contain alphabets and spaces.';
+    }
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'A valid email address is required.';
-    if ($phone === '') $errors[] = 'Phone number is required.';
+    if ($phone === '') {
+        $errors[] = 'Phone number is required.';
+    } elseif (!preg_match('/^[0-9]+$/', $phone)) {
+        $errors[] = 'Phone number can only contain digits.';
+    }
     if ($address === '') $errors[] = 'Address is required.';
     if (!$countryId || !$stateId || !$cityId) $errors[] = 'Country, State, and City are required.';
     if ($role === 'PARENT' && $cnic === '') $errors[] = 'CNIC / ID is required for parents.';
-    if ($role === 'HOSPITAL' && $hospitalName === '') $errors[] = 'Hospital name is required.';
+    if ($role === 'HOSPITAL') {
+        if ($hospitalName === '') {
+            $errors[] = 'Hospital name is required.';
+        } elseif (preg_match('/^[0-9\s]+$/', $hospitalName)) {
+            $errors[] = 'Hospital name cannot contain only numbers.';
+        }
+    }
+
 
     $cityName = '';
     if ($countryId && $stateId && $cityId) {
@@ -176,19 +190,31 @@ function toggleRoleFields() {
 roleSel.addEventListener('change', toggleRoleFields);
 toggleRoleFields();
 
-document.getElementById('registerForm').addEventListener('submit', function(e) {
-  const errs = [];
-  const role = roleSel.value;
-  if (!document.getElementById('full_name').value.trim()) errs.push('Full name is required.');
+document.getElementById('registerForm').addEventListener('submit', function(e) {  const role = roleSel.value;
+
+  const fullName = document.getElementById('full_name').value.trim();
+  if (!fullName) errs.push('Full name is required.');
+  else if (!/^[A-Za-z\s]+$/.test(fullName)) errs.push('Full name can only contain alphabets and spaces.');
+
   const email = document.getElementById('email').value.trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.push('A valid email address is required.');
-  if (!document.getElementById('phone_number').value.trim()) errs.push('Phone number is required.');
+
+  const phone = document.getElementById('phone_number').value.trim();
+  if (!phone) errs.push('Phone number is required.');
+  else if (!/^[0-9]+$/.test(phone)) errs.push('Phone number can only contain digits.');
+
   if (!document.getElementById('address').value.trim()) errs.push('Address is required.');
   if (!document.getElementById('country_id').value || !document.getElementById('state_id').value || !document.getElementById('city_id').value) {
     errs.push('Country, State, and City are required.');
   }
   if (role === 'PARENT' && !document.getElementById('cnic_or_id').value.trim()) errs.push('CNIC / ID is required for parents.');
-  if (role === 'HOSPITAL' && !document.getElementById('hospital_name').value.trim()) errs.push('Hospital name is required.');
+
+  const hospitalName = document.getElementById('hospital_name').value.trim();
+  if (role === 'HOSPITAL') {
+    if (!hospitalName) errs.push('Hospital name is required.');
+    else if (/^[0-9\s]+$/.test(hospitalName)) errs.push('Hospital name cannot contain only numbers.');
+  }
+
 
   if (errs.length) {
     e.preventDefault();

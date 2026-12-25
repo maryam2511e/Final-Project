@@ -21,12 +21,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$user || !password_verify($current, $user['password_hash'])) {
         $errors[] = 'Current password is incorrect.';
     }
-    if (strlen($newPass) < 8) {
+        if (strlen($newPass) < 8) {
         $errors[] = 'New password must be at least 8 characters long.';
+    } elseif (!preg_match('/[A-Z]/', $newPass)) {
+        $errors[] = 'New password must include at least one uppercase letter.';
+    } elseif (!preg_match('/[a-z]/', $newPass)) {
+        $errors[] = 'New password must include at least one lowercase letter.';
+    } elseif (!preg_match('/[0-9]/', $newPass)) {
+        $errors[] = 'New password must include at least one number.';
+    } elseif (!preg_match('/[^A-Za-z0-9]/', $newPass)) {
+        $errors[] = 'New password must include at least one special character.';
     }
     if ($newPass !== $confirm) {
         $errors[] = 'New password and confirmation do not match.';
     }
+
 
     if (empty($errors)) {
         $hash = password_hash($newPass, PASSWORD_DEFAULT);
@@ -85,8 +94,12 @@ document.getElementById('changeForm').addEventListener('submit', function(e) {
   const p2 = document.getElementById('confirm_password').value;
   const box = document.getElementById('js-errors');
   const errs = [];
-  if (!cur) errs.push('Current password is required.');
+   if (!cur) errs.push('Current password is required.');
   if (p1.length < 8) errs.push('New password must be at least 8 characters long.');
+  else if (!/[A-Z]/.test(p1)) errs.push('New password must include at least one uppercase letter.');
+  else if (!/[a-z]/.test(p1)) errs.push('New password must include at least one lowercase letter.');
+  else if (!/[0-9]/.test(p1)) errs.push('New password must include at least one number.');
+  else if (!/[^A-Za-z0-9]/.test(p1)) errs.push('New password must include at least one special character.');
   if (p1 !== p2) errs.push('New password and confirmation do not match.');
   if (errs.length) {
     e.preventDefault();

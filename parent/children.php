@@ -27,8 +27,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add')
         $bloodGroup = 'Unknown';
     }
 
-    if ($name === '' || $dob === '' || !in_array($gender, ['MALE', 'FEMALE', 'OTHER'], true)) {
+         if ($name === '' || $dob === '' || !in_array($gender, ['MALE', 'FEMALE', 'OTHER'], true)) {
         setFlash('danger', 'Please fill in all required child details.');
+        redirect('children.php');
+    }
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dob) || $dob > date('Y-m-d')) {
+        setFlash('danger', 'Date of birth cannot be in the future.');
+        redirect('children.php');
+    }
+
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dob) || $dob > date('Y-m-d')) {
+        setFlash('danger', 'Date of birth cannot be in the future.');
         redirect('children.php');
     }
 
@@ -55,10 +64,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
         $bloodGroup = 'Unknown';
     }
 
-    if ($childId <= 0 || $name === '' || $dob === '' || !in_array($gender, ['MALE', 'FEMALE', 'OTHER'], true)) {
+       if ($childId <= 0 || $name === '' || $dob === '' || !in_array($gender, ['MALE', 'FEMALE', 'OTHER'], true)) {
         setFlash('danger', 'Please fill in all required child details.');
         redirect('children.php');
     }
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dob) || $dob > date('Y-m-d')) {
+        setFlash('danger', 'Date of birth cannot be in the future.');
+        redirect('children.php');
+    }
+
 
     $stmt = $db->prepare("
         UPDATE children 
@@ -153,7 +167,8 @@ $flash = getFlash();
                                             <div class="row">
                                                 <div class="col-md-6 mb-3">
                                                     <label class="form-label">Date of Birth *</label>
-                                                    <input type="date" name="date_of_birth" class="form-control" value="<?= clean($c['date_of_birth']) ?>">
+                                                   <input type="date" name="date_of_birth" class="form-control" max="<?= date('Y-m-d') ?>" value="<?= clean($c['date_of_birth']) ?>">
+
                                                 </div>
                                                 <div class="col-md-6 mb-3">
                                                     <label class="form-label">Gender *</label>
@@ -214,7 +229,8 @@ $flash = getFlash();
                 <div class="row">
                     <div class="col-md-6 mb-3">
                         <label class="form-label">Date of Birth *</label>
-                        <input type="date" name="date_of_birth" class="form-control">
+                       <input type="date" name="date_of_birth" class="form-control" max="<?= date('Y-m-d') ?>">
+
                     </div>
                     <div class="col-md-6 mb-3">
                         <label class="form-label">Gender *</label>
