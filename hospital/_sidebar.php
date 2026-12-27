@@ -11,6 +11,9 @@
         <a href="update_vaccine.php" class="nav-link-item <?= $currentPage === 'update_vaccine.php' ? 'active' : '' ?>">
             <i class="bi bi-capsule"></i> Vaccine Stock
         </a>
+        <a href="profile.php" class="nav-link-item <?= $currentPage === 'profile.php' ? 'active' : '' ?>">
+            <i class="bi bi-building-gear"></i> Edit Hospital
+        </a>
         <a href="../auth/change_password.php" class="nav-link-item mt-3">
             <i class="bi bi-key"></i> Change Password
         </a>
