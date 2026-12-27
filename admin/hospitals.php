@@ -237,11 +237,7 @@ $flash = getFlash();
                     <tbody>
                         <?php if (empty($hospitals)): ?>
                             <tr><td colspan="7" class="text-center text-muted py-4">No hospitals registered yet.</td></tr>
-                        <?php else: foreach ($hospitals as $h):
-                            $hid = (int)$h['id'];
-                            $stocks = $hospitalStocks[$hid] ?? [];
-                            $reqs   = $hospitalRequests[$hid] ?? [];
-                        ?>
+                        <?php else: foreach ($hospitals as $h): $hid = (int)$h['id']; ?>
                             <tr>
                                 <td class="fw-bold"><?= clean($h['hospital_name']) ?></td>
                                 <td><?= clean($h['contact_person']) ?></td>
@@ -279,150 +275,6 @@ $flash = getFlash();
                                     </a>
                                 </td>
                             </tr>
-
-                            <!-- View Full Hospital Details Modal -->
-                            <div class="modal fade" id="viewModal<?= $hid ?>" tabindex="-1">
-                                <div class="modal-dialog modal-xl">
-                                    <div class="modal-content" style="background: var(--bg-body);">
-                                        <div class="modal-header" style="background: var(--sidebar-bg); color: #fff;">
-                                            <h5 class="modal-title fw-bold"><i class="bi bi-hospital me-2"></i><?= clean($h['hospital_name']) ?> — Complete Details</h5>
-                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <div class="card-custom p-3 mb-3">
-                                                <div class="row g-3 small">
-                                                    <div class="col-md-4"><strong>Contact Person:</strong> <?= clean($h['contact_person']) ?></div>
-                                                    <div class="col-md-4"><strong>Email:</strong> <?= clean($h['email']) ?></div>
-                                                    <div class="col-md-4"><strong>Phone:</strong> <?= clean($h['phone_number']) ?></div>
-                                                    <div class="col-md-6"><strong>Location:</strong> <?= e($h['city_name'] ?: $h['city']) ?>, <?= e($h['state_name']) ?>, <?= e($h['country_name']) ?></div>
-                                                    <div class="col-md-6"><strong>Address:</strong> <?= clean($h['address']) ?></div>
-                                                </div>
-                                            </div>
-                                            <div class="card-custom mb-3">
-                                                <div class="card-custom-header"><i class="bi bi-capsule me-2 text-primary"></i>Vaccine Stock (<?= count($stocks) ?>)</div>
-                                                <div class="table-responsive">
-                                                    <table class="table mb-0">
-                                                        <thead><tr><th>Vaccine</th><th>Stock Qty</th><th>Status</th><th>Last Updated</th></tr></thead>
-                                                        <tbody>
-                                                            <?php if (empty($stocks)): ?>
-                                                                <tr><td colspan="4" class="text-center text-muted py-3">No vaccine stock updated yet.</td></tr>
-                                                            <?php else: foreach ($stocks as $st): ?>
-                                                                <tr>
-                                                                    <td class="fw-semibold"><?= clean($st['vaccine_name']) ?></td>
-                                                                    <td><?= (int)$st['stock_quantity'] ?></td>
-                                                                    <td><span class="<?= ($st['availability_status'] === 'AVAILABLE' && $st['stock_quantity'] > 0) ? 'badge-soft-success' : 'badge-soft-danger' ?>"><?= clean($st['availability_status']) ?></span></td>
-                                                                    <td><small class="text-muted"><?= e($st['updated_at']) ?></small></td>
-                                                                </tr>
-                                                            <?php endforeach; endif; ?>
-                                                        </tbody>
-                                                    </table>
-                                                </div>
-                                            </div>
-                                            <div class="card-custom">
-                                                <div class="card-custom-header"><i class="bi bi-calendar-check me-2 text-primary"></i>Requests & Appointments History (<?= count($reqs) ?>)</div>
-                                                <div class="table-responsive">
-                                                    <table class="table mb-0">
-                                                        <thead><tr><th>Child / Parent</th><th>Vaccine</th><th>Date</th><th>Admin</th><th>Hospital</th><th>Vaccination</th></tr></thead>
-                                                        <tbody>
-                                                            <?php if (empty($reqs)): ?>
-                                                                <tr><td colspan="6" class="text-center text-muted py-3">No appointment requests yet.</td></tr>
-                                                            <?php else: foreach ($reqs as $r): ?>
-                                                                <tr>
-                                                                    <td><strong><?= clean($r['child_name']) ?></strong><br><small class="text-muted"><?= clean($r['parent_name']) ?></small></td>
-                                                                    <td><?= clean($r['vaccine_name']) ?></td>
-                                                                    <td><?= date('d M Y', strtotime($r['requested_date'])) ?></td>
-                                                                    <td><span class="badge-soft-info"><?= e($r['admin_status']) ?></span></td>
-                                                                    <td><span class="badge-soft-info"><?= e($r['hospital_status']) ?></span></td>
-                                                                    <td><span class="badge-soft-success"><?= e($r['vaccination_status']) ?></span></td>
-                                                                </tr>
-                                                            <?php endforeach; endif; ?>
-                                                        </tbody>
-                                                    </table>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Edit Hospital Modal (Styled like Add Hospital) -->
-                            <div class="modal fade" id="editModal<?= $hid ?>" tabindex="-1">
-                                <div class="modal-dialog modal-lg">
-                                    <form method="POST" class="modal-content" style="background: var(--bg-body);" novalidate>
-                                        <input type="hidden" name="action" value="update">
-                                        <input type="hidden" name="hospital_id" value="<?= $hid ?>">
-                                        <input type="hidden" name="user_id" value="<?= (int)$h['user_id'] ?>">
-                                        <div class="modal-header" style="background: var(--sidebar-bg); color: #fff;">
-                                            <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2"></i>Edit Hospital</h5>
-                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <div class="card-custom p-3">
-                                                <div class="row">
-                                                    <div class="col-md-6 mb-3">
-                                                        <label class="form-label">Hospital Name *</label>
-                                                        <input type="text" name="hospital_name" class="form-control" value="<?= e($h['hospital_name']) ?>" required>
-                                                    </div>
-                                                    <div class="col-md-6 mb-3">
-                                                        <label class="form-label">Contact Person Name *</label>
-                                                        <input type="text" name="full_name" class="form-control" value="<?= e($h['contact_person']) ?>" required>
-                                                    </div>
-                                                    <div class="col-md-6 mb-3">
-                                                        <label class="form-label">Email</label>
-                                                        <input type="email" class="form-control bg-light" value="<?= e($h['email']) ?>" readonly>
-                                                    </div>
-                                                    <div class="col-md-6 mb-3">
-                                                        <label class="form-label">Phone Number *</label>
-                                                        <input type="text" name="phone_number" class="form-control" value="<?= e($h['phone_number']) ?>" required>
-                                                    </div>
-                                                </div>
-                                                <div class="row g-2 mb-3 loc-group">
-                                                    <div class="col-md-4">
-                                                        <label class="form-label">Country *</label>
-                                                        <select name="country_id" class="form-select loc-country" required>
-                                                            <option value="">-- Select Country --</option>
-                                                            <?php foreach ($countries as $c): ?>
-                                                                <option value="<?= (int)$c['id'] ?>" <?= (int)$h['country_id'] === (int)$c['id'] ? 'selected' : '' ?>><?= e($c['name']) ?></option>
-                                                            <?php endforeach; ?>
-                                                        </select>
-                                                    </div>
-                                                    <div class="col-md-4">
-                                                        <label class="form-label">State / Province *</label>
-                                                        <select name="state_id" class="form-select loc-state" required>
-                                                            <option value="">-- Select State --</option>
-                                                            <?php foreach ($states as $s): ?>
-                                                                <option value="<?= (int)$s['id'] ?>" data-country="<?= (int)$s['country_id'] ?>" <?= (int)$h['state_id'] === (int)$s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?></option>
-                                                            <?php endforeach; ?>
-                                                        </select>
-                                                    </div>
-                                                    <div class="col-md-4">
-                                                        <label class="form-label">City *</label>
-                                                        <input type="text" class="form-control form-control-sm mb-1 loc-city-search" placeholder="Search city...">
-                                                        <select name="city_id" class="form-select loc-city" required>
-                                                            <option value="">-- Select City --</option>
-                                                            <?php foreach ($cities as $ct): ?>
-                                                                <option value="<?= (int)$ct['id'] ?>" data-state="<?= (int)$ct['state_id'] ?>" <?= (int)$h['city_id'] === (int)$ct['id'] ? 'selected' : '' ?>><?= e($ct['name']) ?></option>
-                                                            <?php endforeach; ?>
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                                <div class="mb-3">
-                                                    <label class="form-label">Address *</label>
-                                                    <textarea name="address" class="form-control" rows="2" required><?= e($h['address']) ?></textarea>
-                                                </div>
-                                                <div class="mb-0">
-                                                    <label class="form-label">Location Coordinates / Map Link</label>
-                                                    <input type="text" name="location_coords" class="form-control" value="<?= e($h['location_coords'] ?? '') ?>">
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i> Save Changes</button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
                         <?php endforeach; endif; ?>
                     </tbody>
                 </table>
@@ -431,8 +283,159 @@ $flash = getFlash();
     </main>
 </div>
 
+<!-- View & Edit Modals (placed properly OUTSIDE the table) -->
+<?php foreach ($hospitals as $h):
+    $hid    = (int)$h['id'];
+    $stocks = $hospitalStocks[$hid] ?? [];
+    $reqs   = $hospitalRequests[$hid] ?? [];
+?>
+<!-- View Full Hospital Details Modal -->
+<div class="modal fade" id="viewModal<?= $hid ?>" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content" style="background: var(--bg-body);">
+            <div class="modal-header" style="background: var(--sidebar-bg); color: #fff;">
+                <h5 class="modal-title fw-bold"><i class="bi bi-hospital me-2"></i><?= clean($h['hospital_name']) ?> — Complete Details</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="card-custom p-3 mb-3">
+                    <div class="row g-3 small">
+                        <div class="col-md-4"><strong>Contact Person:</strong> <?= clean($h['contact_person']) ?></div>
+                        <div class="col-md-4"><strong>Email:</strong> <?= clean($h['email']) ?></div>
+                        <div class="col-md-4"><strong>Phone:</strong> <?= clean($h['phone_number']) ?></div>
+                        <div class="col-md-6"><strong>Location:</strong> <?= e($h['city_name'] ?: $h['city']) ?>, <?= e($h['state_name']) ?>, <?= e($h['country_name']) ?></div>
+                        <div class="col-md-6"><strong>Address:</strong> <?= clean($h['address']) ?></div>
+                    </div>
+                </div>
+                <div class="card-custom mb-3">
+                    <div class="card-custom-header"><span><i class="bi bi-capsule me-2 text-primary"></i>Vaccine Stock (<?= count($stocks) ?>)</span></div>
+                    <div class="table-responsive">
+                        <table class="table mb-0">
+                            <thead><tr><th>Vaccine</th><th>Stock Qty</th><th>Status</th><th>Last Updated</th></tr></thead>
+                            <tbody>
+                                <?php if (empty($stocks)): ?>
+                                    <tr><td colspan="4" class="text-center text-muted py-3">No vaccine stock updated yet.</td></tr>
+                                <?php else: foreach ($stocks as $st): ?>
+                                    <tr>
+                                        <td class="fw-semibold"><?= clean($st['vaccine_name']) ?></td>
+                                        <td><?= (int)$st['stock_quantity'] ?></td>
+                                        <td><span class="<?= ($st['availability_status'] === 'AVAILABLE' && $st['stock_quantity'] > 0) ? 'badge-soft-success' : 'badge-soft-danger' ?>"><?= clean($st['availability_status']) ?></span></td>
+                                        <td><small class="text-muted"><?= e($st['updated_at']) ?></small></td>
+                                    </tr>
+                                <?php endforeach; endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="card-custom">
+                    <div class="card-custom-header"><span><i class="bi bi-calendar-check me-2 text-primary"></i>Requests & Appointments History (<?= count($reqs) ?>)</span></div>
+                    <div class="table-responsive">
+                        <table class="table mb-0">
+                            <thead><tr><th>Child / Parent</th><th>Vaccine</th><th>Date</th><th>Admin</th><th>Hospital</th><th>Vaccination</th></tr></thead>
+                            <tbody>
+                                <?php if (empty($reqs)): ?>
+                                    <tr><td colspan="6" class="text-center text-muted py-3">No appointment requests yet.</td></tr>
+                                <?php else: foreach ($reqs as $r): ?>
+                                    <tr>
+                                        <td><strong><?= clean($r['child_name']) ?></strong><br><small class="text-muted"><?= clean($r['parent_name']) ?></small></td>
+                                        <td><?= clean($r['vaccine_name']) ?></td>
+                                        <td><?= date('d M Y', strtotime($r['requested_date'])) ?></td>
+                                        <td><span class="badge-soft-info"><?= e($r['admin_status']) ?></span></td>
+                                        <td><span class="badge-soft-info"><?= e($r['hospital_status']) ?></span></td>
+                                        <td><span class="badge-soft-success"><?= e($r['vaccination_status']) ?></span></td>
+                                    </tr>
+                                <?php endforeach; endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Hospital Modal -->
+<div class="modal fade" id="editModal<?= $hid ?>" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <form method="POST" class="modal-content" style="background: var(--bg-body);" novalidate>
+            <input type="hidden" name="action" value="update">
+            <input type="hidden" name="hospital_id" value="<?= $hid ?>">
+            <input type="hidden" name="user_id" value="<?= (int)$h['user_id'] ?>">
+            <div class="modal-header" style="background: var(--sidebar-bg); color: #fff;">
+                <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2"></i>Edit Hospital</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="card-custom p-3">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Hospital Name *</label>
+                            <input type="text" name="hospital_name" class="form-control" value="<?= e($h['hospital_name']) ?>" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Contact Person Name *</label>
+                            <input type="text" name="full_name" class="form-control" value="<?= e($h['contact_person']) ?>" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Email</label>
+                            <input type="email" class="form-control bg-light" value="<?= e($h['email']) ?>" readonly>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Phone Number *</label>
+                            <input type="text" name="phone_number" class="form-control" value="<?= e($h['phone_number']) ?>" required>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3 loc-group">
+                        <div class="col-md-4">
+                            <label class="form-label">Country *</label>
+                            <select name="country_id" class="form-select loc-country" required>
+                                <option value="">-- Select Country --</option>
+                                <?php foreach ($countries as $c): ?>
+                                    <option value="<?= (int)$c['id'] ?>" <?= (int)$h['country_id'] === (int)$c['id'] ? 'selected' : '' ?>><?= e($c['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">State / Province *</label>
+                            <select name="state_id" class="form-select loc-state" required>
+                                <option value="">-- Select State --</option>
+                                <?php foreach ($states as $s): ?>
+                                    <option value="<?= (int)$s['id'] ?>" data-country="<?= (int)$s['country_id'] ?>" <?= (int)$h['state_id'] === (int)$s['id'] ? 'selected' : '' ?>><?= e($s['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">City *</label>
+                            <input type="text" class="form-control form-control-sm mb-1 loc-city-search" placeholder="Search city...">
+                            <select name="city_id" class="form-select loc-city" required>
+                                <option value="">-- Select City --</option>
+                                <?php foreach ($cities as $ct): ?>
+                                    <option value="<?= (int)$ct['id'] ?>" data-state="<?= (int)$ct['state_id'] ?>" <?= (int)$h['city_id'] === (int)$ct['id'] ? 'selected' : '' ?>><?= e($ct['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Address *</label>
+                        <textarea name="address" class="form-control" rows="2" required><?= e($h['address']) ?></textarea>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label">Location Coordinates / Map Link</label>
+                        <input type="text" name="location_coords" class="form-control" value="<?= e($h['location_coords'] ?? '') ?>">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i> Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endforeach; ?>
+
 <!-- Add Hospital Modal -->
-<div class="modal fade" id="addHospitalModal" tabindex="-1">
+<div class="modal fade" id="addHospitalModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <form method="POST" class="modal-content" style="background: var(--bg-body);" novalidate>
             <input type="hidden" name="action" value="add">

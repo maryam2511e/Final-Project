@@ -151,11 +151,7 @@ $flash = getFlash();
                     <tbody>
                         <?php if (empty($parents)): ?>
                             <tr><td colspan="5" class="text-center text-muted py-4">No parent accounts found.</td></tr>
-                        <?php else: foreach ($parents as $p):
-                            $pid = (int)$p['parent_profile_id'];
-                            $kids = $parentChildren[$pid] ?? [];
-                            $books = $parentBookings[$pid] ?? [];
-                        ?>
+                        <?php else: foreach ($parents as $p): ?>
                             <tr>
                                 <td>
                                     <span class="fw-bold"><?= clean($p['full_name']) ?></span>
@@ -193,118 +189,6 @@ $flash = getFlash();
                                     </a>
                                 </td>
                             </tr>
-
-                            <!-- View Full Parent Details Modal -->
-                            <div class="modal fade" id="viewParentModal<?= (int)$p['user_id'] ?>" tabindex="-1">
-                                <div class="modal-dialog modal-xl">
-                                    <div class="modal-content" style="background: var(--bg-body);">
-                                        <div class="modal-header" style="background: var(--sidebar-bg); color: #fff;">
-                                            <h5 class="modal-title fw-bold"><i class="bi bi-person-vcard me-2"></i><?= clean($p['full_name']) ?> — Complete Details</h5>
-                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <div class="card-custom p-3 mb-3">
-                                                <div class="row g-3 small">
-                                                    <div class="col-md-4"><strong>Email:</strong> <?= clean($p['email']) ?></div>
-                                                    <div class="col-md-4"><strong>Phone:</strong> <?= clean($p['phone_number']) ?></div>
-                                                    <div class="col-md-4"><strong>CNIC:</strong> <?= clean($p['cnic_or_id'] ?: 'N/A') ?></div>
-                                                    <div class="col-md-4"><strong>City:</strong> <?= clean($p['city'] ?: 'N/A') ?></div>
-                                                    <div class="col-md-8"><strong>Address:</strong> <?= clean($p['address'] ?: 'N/A') ?></div>
-                                                </div>
-                                            </div>
-                                            <div class="card-custom mb-3">
-                                                <div class="card-custom-header"><i class="bi bi-people me-2 text-primary"></i>Children Details (<?= count($kids) ?>)</div>
-                                                <div class="table-responsive">
-                                                    <table class="table mb-0">
-                                                        <thead><tr><th>Name</th><th>DOB</th><th>Gender</th><th>Blood Group</th><th>Weight</th><th>Notes</th></tr></thead>
-                                                        <tbody>
-                                                            <?php if (empty($kids)): ?>
-                                                                <tr><td colspan="6" class="text-center text-muted py-3">No children added yet.</td></tr>
-                                                            <?php else: foreach ($kids as $k): ?>
-                                                                <tr>
-                                                                    <td class="fw-bold"><?= clean($k['full_name']) ?></td>
-                                                                    <td><?= date('d M Y', strtotime($k['date_of_birth'])) ?></td>
-                                                                    <td><?= clean($k['gender']) ?></td>
-                                                                    <td><?= clean($k['blood_group'] ?: 'Unknown') ?></td>
-                                                                    <td><?= $k['birth_weight_kg'] ? e($k['birth_weight_kg']) . ' kg' : 'N/A' ?></td>
-                                                                    <td><small class="text-muted"><?= clean($k['medical_notes'] ?: '—') ?></small></td>
-                                                                </tr>
-                                                            <?php endforeach; endif; ?>
-                                                        </tbody>
-                                                    </table>
-                                                </div>
-                                            </div>
-                                            <div class="card-custom">
-                                                <div class="card-custom-header"><i class="bi bi-calendar-event me-2 text-primary"></i>Bookings History (<?= count($books) ?>)</div>
-                                                <div class="table-responsive">
-                                                    <table class="table mb-0">
-                                                        <thead><tr><th>Child</th><th>Hospital</th><th>Vaccine</th><th>Date</th><th>Admin</th><th>Hospital</th><th>Vaccination</th></tr></thead>
-                                                        <tbody>
-                                                            <?php if (empty($books)): ?>
-                                                                <tr><td colspan="7" class="text-center text-muted py-3">No bookings found.</td></tr>
-                                                            <?php else: foreach ($books as $b): ?>
-                                                                <tr>
-                                                                    <td class="fw-semibold"><?= clean($b['child_name']) ?></td>
-                                                                    <td><?= clean($b['hospital_name']) ?></td>
-                                                                    <td><?= clean($b['vaccine_name']) ?></td>
-                                                                    <td><?= date('d M Y', strtotime($b['requested_date'])) ?></td>
-                                                                    <td><span class="badge-soft-info"><?= e($b['admin_status']) ?></span></td>
-                                                                    <td><span class="badge-soft-info"><?= e($b['hospital_status']) ?></span></td>
-                                                                    <td><span class="badge-soft-success"><?= e($b['vaccination_status']) ?></span></td>
-                                                                </tr>
-                                                            <?php endforeach; endif; ?>
-                                                        </tbody>
-                                                    </table>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Edit Parent Modal -->
-                            <div class="modal fade" id="editParentModal<?= (int)$p['user_id'] ?>" tabindex="-1">
-                                <div class="modal-dialog modal-lg">
-                                    <form method="POST" class="modal-content" style="background: var(--bg-body);" novalidate>
-                                        <input type="hidden" name="action" value="update">
-                                        <input type="hidden" name="user_id" value="<?= (int)$p['user_id'] ?>">
-                                        <div class="modal-header" style="background: var(--sidebar-bg); color: #fff;">
-                                            <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2"></i>Edit Parent</h5>
-                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <div class="card-custom p-3">
-                                                <div class="row">
-                                                    <div class="col-md-6 mb-3">
-                                                        <label class="form-label">Full Name *</label>
-                                                        <input type="text" name="full_name" class="form-control" value="<?= clean($p['full_name']) ?>" required>
-                                                    </div>
-                                                    <div class="col-md-6 mb-3">
-                                                        <label class="form-label">Phone Number *</label>
-                                                        <input type="tel" name="phone_number" class="form-control" value="<?= clean($p['phone_number']) ?>" required>
-                                                    </div>
-                                                    <div class="col-md-6 mb-3">
-                                                        <label class="form-label">CNIC (00000-0000000-0)</label>
-                                                        <input type="text" name="cnic_or_id" class="form-control cnic-input" value="<?= clean($p['cnic_or_id']) ?>" maxlength="15" placeholder="42101-1234567-1">
-                                                    </div>
-                                                    <div class="col-md-6 mb-3">
-                                                        <label class="form-label">City *</label>
-                                                        <input type="text" name="city" class="form-control" value="<?= clean($p['city']) ?>" required>
-                                                    </div>
-                                                    <div class="col-12 mb-0">
-                                                        <label class="form-label">Address *</label>
-                                                        <textarea name="address" class="form-control" rows="2" required><?= clean($p['address']) ?></textarea>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                            <button type="submit" class="btn btn-primary">Save Changes</button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
                         <?php endforeach; endif; ?>
                     </tbody>
                 </table>
@@ -312,6 +196,126 @@ $flash = getFlash();
         </div>
     </main>
 </div>
+
+<!-- View & Edit Modals (placed properly OUTSIDE the table) -->
+<?php foreach ($parents as $p):
+    $pid   = (int)$p['parent_profile_id'];
+    $kids  = $parentChildren[$pid] ?? [];
+    $books = $parentBookings[$pid] ?? [];
+?>
+<!-- View Full Parent Details Modal -->
+<div class="modal fade" id="viewParentModal<?= (int)$p['user_id'] ?>" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content" style="background: var(--bg-body);">
+            <div class="modal-header" style="background: var(--sidebar-bg); color: #fff;">
+                <h5 class="modal-title fw-bold"><i class="bi bi-person-vcard me-2"></i><?= clean($p['full_name']) ?> — Complete Details</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="card-custom p-3 mb-3">
+                    <div class="row g-3 small">
+                        <div class="col-md-4"><strong>Email:</strong> <?= clean($p['email']) ?></div>
+                        <div class="col-md-4"><strong>Phone:</strong> <?= clean($p['phone_number']) ?></div>
+                        <div class="col-md-4"><strong>CNIC:</strong> <?= clean($p['cnic_or_id'] ?: 'N/A') ?></div>
+                        <div class="col-md-4"><strong>City:</strong> <?= clean($p['city'] ?: 'N/A') ?></div>
+                        <div class="col-md-8"><strong>Address:</strong> <?= clean($p['address'] ?: 'N/A') ?></div>
+                    </div>
+                </div>
+                <div class="card-custom mb-3">
+                    <div class="card-custom-header"><span><i class="bi bi-people me-2 text-primary"></i>Children Details (<?= count($kids) ?>)</span></div>
+                    <div class="table-responsive">
+                        <table class="table mb-0">
+                            <thead><tr><th>Name</th><th>DOB</th><th>Gender</th><th>Blood Group</th><th>Weight</th><th>Notes</th></tr></thead>
+                            <tbody>
+                                <?php if (empty($kids)): ?>
+                                    <tr><td colspan="6" class="text-center text-muted py-3">No children added yet.</td></tr>
+                                <?php else: foreach ($kids as $k): ?>
+                                    <tr>
+                                        <td class="fw-bold"><?= clean($k['full_name']) ?></td>
+                                        <td><?= date('d M Y', strtotime($k['date_of_birth'])) ?></td>
+                                        <td><?= clean($k['gender']) ?></td>
+                                        <td><?= clean($k['blood_group'] ?: 'Unknown') ?></td>
+                                        <td><?= $k['birth_weight_kg'] ? e($k['birth_weight_kg']) . ' kg' : 'N/A' ?></td>
+                                        <td><small class="text-muted"><?= clean($k['medical_notes'] ?: '—') ?></small></td>
+                                    </tr>
+                                <?php endforeach; endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="card-custom">
+                    <div class="card-custom-header"><span><i class="bi bi-calendar-event me-2 text-primary"></i>Bookings History (<?= count($books) ?>)</span></div>
+                    <div class="table-responsive">
+                        <table class="table mb-0">
+                            <thead><tr><th>Child</th><th>Hospital</th><th>Vaccine</th><th>Date</th><th>Admin</th><th>Hospital</th><th>Vaccination</th></tr></thead>
+                            <tbody>
+                                <?php if (empty($books)): ?>
+                                    <tr><td colspan="7" class="text-center text-muted py-3">No bookings found.</td></tr>
+                                <?php else: foreach ($books as $b): ?>
+                                    <tr>
+                                        <td class="fw-semibold"><?= clean($b['child_name']) ?></td>
+                                        <td><?= clean($b['hospital_name']) ?></td>
+                                        <td><?= clean($b['vaccine_name']) ?></td>
+                                        <td><?= date('d M Y', strtotime($b['requested_date'])) ?></td>
+                                        <td><span class="badge-soft-info"><?= e($b['admin_status']) ?></span></td>
+                                        <td><span class="badge-soft-info"><?= e($b['hospital_status']) ?></span></td>
+                                        <td><span class="badge-soft-success"><?= e($b['vaccination_status']) ?></span></td>
+                                    </tr>
+                                <?php endforeach; endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Parent Modal -->
+<div class="modal fade" id="editParentModal<?= (int)$p['user_id'] ?>" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <form method="POST" class="modal-content" style="background: var(--bg-body);" novalidate>
+            <input type="hidden" name="action" value="update">
+            <input type="hidden" name="user_id" value="<?= (int)$p['user_id'] ?>">
+            <div class="modal-header" style="background: var(--sidebar-bg); color: #fff;">
+                <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2"></i>Edit Parent</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="card-custom p-3">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Full Name *</label>
+                            <input type="text" name="full_name" class="form-control" value="<?= clean($p['full_name']) ?>" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Phone Number *</label>
+                            <input type="tel" name="phone_number" class="form-control" value="<?= clean($p['phone_number']) ?>" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">CNIC (00000-0000000-0)</label>
+                            <input type="text" name="cnic_or_id" class="form-control cnic-input" value="<?= clean($p['cnic_or_id']) ?>" maxlength="15" placeholder="42101-1234567-1">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">City *</label>
+                            <input type="text" name="city" class="form-control" value="<?= clean($p['city']) ?>" required>
+                        </div>
+                        <div class="col-12 mb-0">
+                            <label class="form-label">Address *</label>
+                            <textarea name="address" class="form-control" rows="2" required><?= clean($p['address']) ?></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endforeach; ?>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 document.querySelectorAll('.cnic-input').forEach(input => {
