@@ -98,7 +98,9 @@ function getBloodGroups(): array {
 
 // Normalize phone number to digits only for duplicate comparison
 function normalizePhone(string $phone): string {
-    return preg_replace('/\D+/', '', $phone);
+    $digits = preg_replace('/\D+/', '', $phone);
+    // 00923001234567 ya 923001234567 => 03001234567
+    return preg_replace('/^(0092|92)(?=3\d{9}$)/', '0', $digits);
 }
 
 // Check if phone number already exists (excluding optional user ID)
