@@ -51,9 +51,7 @@ $uStmt =$db->prepare("
     LEFT JOIN vaccination_records vr ON vr.child_id = c.id AND vr.vaccine_id = v.id
     WHERE c.parent_id = ?
       AND vr.id IS NULL
-      AND DATE_ADD(c.date_of_birth, INTERVAL v.recommended_age_days DAY) >= CURDATE()
     ORDER BY due_date ASC
-    LIMIT 8
 ");
 $uStmt->execute([$parentId]);
 $upcoming =$uStmt->fetchAll();
@@ -150,7 +148,9 @@ $flash = getFlash();
                                 </td>
                                 <td><?= date('d M Y', strtotime($u['due_date'])) ?></td>
                                 <td>
-                                    <?php if ($u['days_left'] <= 7): ?>
+                                    <?php if ($u['days_left'] < 0): ?>
+                                        <span class="badge bg-danger">Missed (<?= abs((int)$u['days_left']) ?> days)</span>
+                                    <?php elseif ($u['days_left'] <= 7): ?>
                                         <span class="badge-soft-danger">Due in <?= (int)$u['days_left'] ?> days</span>
                                     <?php else: ?>
                                         <span class="badge-soft-warning">In <?= (int)$u['days_left'] ?> days</span>

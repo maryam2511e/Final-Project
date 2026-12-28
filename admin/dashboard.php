@@ -41,9 +41,7 @@ $upcoming = $db->query("
     JOIN users u ON pp.user_id = u.id
     LEFT JOIN vaccination_records vr ON vr.child_id = c.id AND vr.vaccine_id = v.id
     WHERE vr.id IS NULL
-      AND DATE_ADD(c.date_of_birth, INTERVAL v.recommended_age_days DAY) >= CURDATE()
     ORDER BY due_date ASC
-    LIMIT 10
 ")->fetchAll();
 ?>
 <!DOCTYPE html>
@@ -123,7 +121,7 @@ $upcoming = $db->query("
                                     <span class="badge-soft-info"><?= clean($row['vaccine_name']) ?></span><br>
                                     <small class="text-muted">Age: <?= e(formatRecommendedAge((int)$row['recommended_age_days'])) ?></small>
                                 </td>
-                                <td><?= date('d M Y', strtotime($row['due_date'])) ?></td>
+                                <td><?= date('d M Y', strtotime($row['due_date'])) ?><?php if ($row['due_date'] < date('Y-m-d')): ?> <span class="badge bg-danger">Missed</span><?php endif; ?></td>
                                 <td><?= clean($row['parent_name']) ?></td>
                             </tr>
                         <?php endforeach; endif; ?>

@@ -73,6 +73,14 @@ if (isset($_GET['delete'])) {
         setFlash('danger', 'Invalid parent account selected.');
         redirect('parents.php');
     }
+    // Keep history: deactivate instead of delete if records exist
+    $chk = $db->prepare("SELECT 1 FROM vaccination_records vr JOIN children c ON c.id = vr.child_id JOIN parent_profiles pp ON pp.id = c.parent_id WHERE pp.user_id = ? LIMIT 1");
+    $chk->execute([$userId]);
+    if ($chk->fetch()) {
+        $db->prepare("UPDATE users SET is_active = 0, is_approved = 0 WHERE id = ?")->execute([$userId]);
+        setFlash('warning', 'Parent has vaccination records, so the account was deactivated instead of deleted.');
+        redirect('parents.php');
+    }
     $db->prepare("DELETE FROM users WHERE id = ?")->execute([$userId]);
     setFlash('success', 'Parent account deleted successfully!');
     redirect('parents.php');

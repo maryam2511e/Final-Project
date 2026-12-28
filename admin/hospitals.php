@@ -148,6 +148,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
 if (isset($_GET['delete'])) {
     Auth::requirePermission('hospital.delete');
     $userId = (int)$_GET['delete'];
+
+    // Keep history: deactivate instead of delete if records exist
+    $chk = $db->prepare("SELECT 1 FROM vaccination_records vr JOIN hospital_profiles hp ON hp.id = vr.hospital_id WHERE hp.user_id = ? LIMIT 1");
+    $chk->execute([$userId]);
+    if ($chk->fetch()) {
+        $db->prepare("UPDATE users SET is_approved = 0 WHERE id = ?")->execute([$userId]);
+        $db->prepare("UPDATE hospital_profiles SET is_verified = 0 WHERE user_id = ?")->execute([$userId]);
+        setFlash('warning', 'Hospital has vaccination records, so it was deactivated instead of deleted.');
+        redirect('hospitals.php');
+    }
     $stmt = $db->prepare("DELETE FROM users WHERE id = ?");
     $stmt->execute([$userId]);
     setFlash('success', 'Hospital deleted successfully!');

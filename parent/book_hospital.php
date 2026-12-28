@@ -27,6 +27,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($requestedDate === '') $errors[] = 'Please select a preferred date.';
     if ($requestedTime === '') $errors[] = 'Please select a preferred time.';
 
+    // Child must belong to this parent
+    $own = $db->prepare("SELECT id FROM children WHERE id = ? AND parent_id = ?");
+    $own->execute([$childId, $parentId]);
+    if ($childId && !$own->fetch()) $errors[] = 'Invalid child selected.';
+    // No past dates
+    if ($requestedDate !== '' && $requestedDate < date('Y-m-d')) $errors[] = 'Past date is not allowed.';
+
     // Verify hospital vaccine stock before inserting request
     if (empty($errors)) {
         $stockStmt = $db->prepare("
