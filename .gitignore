@@ -2,10 +2,6 @@
 /vendor/
 vendor/
 
-# Private Gmail SMTP credentials
-/core/mail_config.php
-/core/mail.config.php
-
 # OS / editor files
 .DS_Store
 Thumbs.db
